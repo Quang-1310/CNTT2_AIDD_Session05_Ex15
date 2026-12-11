@@ -1,0 +1,21 @@
+# Nhật ký giao việc
+
+## 1. Lời giao đã dùng
+
+| Lần | Lời giao (chép nguyên văn) | Agent trả về gì | Bạn kiểm thế nào |
+|---|---|---|---|
+| 1 | `Hãy đọc AGENTS.md, docs/handoff.md và toàn bộ thư mục docs/design/ trước khi làm. Sau đó, hãy dựng màn hình "Tổng quan" (cả API backend và giao diện frontend) cho dự án tại đây theo đúng đặc tả và quy ước thiết kế. Chạy npm run build để kiểm tra và không commit.` | Agent ở hội thoại mới (subagent độc lập, không đọc hội thoại cũ) đã dựng `GET /api/overview` trong `server/index.js`, tạo `src/Overview.jsx`, `src/dateUtils.js`, cập nhật `src/main.jsx`, `src/MyBookings.jsx`, `src/styles.css`, và chạy `npm run build` thành công (698ms). Tuy nhiên agent báo cáo 4 điểm phải tự suy đoán vì tài liệu v1 chưa chốt rõ. | Đối chiếu báo cáo và mã nguồn Lần 1 với `docs/design/mockup-v2.png` và `src/BookingForm.jsx`; kiểm tra HTTP API `/api/overview` (200/400) và đọc lại `src/main.jsx`, `src/Overview.jsx`. |
+| 2 | `Hãy đọc AGENTS.md, docs/handoff.md và toàn bộ thư mục docs/design/ trước khi làm. Sau đó, hãy dựng màn hình "Tổng quan" (cả API backend và giao diện frontend) cho dự án tại đây theo đúng đặc tả, hợp đồng API và quy ước thiết kế; chạy npm run build và kiểm tra API GET /api/overview (bao gồm cả trường hợp không tính lịch đã hủy) rồi đưa dữ liệu về mặc định. Không commit.` | Agent ở hội thoại mới hoàn toàn (Lần 2, sau khi đã reset mã nguồn sạch và cập nhật bộ tài liệu v2) không còn hỏi hay vướng điểm mơ hồ nào: dựng chuẩn `GET /api/overview` (kèm kiểm tra ngày hợp lệ `400`, lọc `cancelled_at IS NULL`), `src/Overview.jsx`, truyền `initialRoomId` + `initialDate` sang `src/BookingForm.jsx`, đặt mặc định màn `'overview'` với đúng thứ tự nav, build thành công (744ms), tự test API cả trước và sau hủy lịch rồi xóa `server/data.db`. | Đọc kiểm tra toàn bộ `server/index.js`, `src/Overview.jsx`, `src/BookingForm.jsx`, `src/main.jsx`; chạy `npm run server` + `npm run dev` kiểm thử thực tế API `GET /api/overview` trước và sau `PATCH /api/bookings/1/cancel` (số lịch ngày 14/12 giảm từ `2` xuống `1`, tổng lịch hiệu lực giảm từ `3` xuống `2`), chụp ảnh giao diện thực tế vào `evidence/01-overview-14-12.png` và `evidence/02-overview-after-cancel.png`. |
+
+## 2. Một chỗ agent làm lệch hoặc làm thiếu
+
+- **Lệch gì**: Ở Lần 1, bộ tài liệu khởi động v1 còn 4 điểm chưa chốt tường minh khiến agent mới phải tự suy đoán:
+  1. Chưa nêu rõ màn hình mặc định khi mở app (`'overview'` hay `'rooms'`), thứ tự các nút điều hướng, và giới hạn phạm vi so với `mockup-v2.png` (không lấy ảnh phòng/logo/avatar, không đổi tên các nút `"Đặt phòng"`/`"Lịch của tôi"`).
+  2. Khi bấm `"Đặt phòng này"` từ màn `"Tổng quan"`, `BookingForm.jsx` chưa nhận ngày đang xem (`initialDate`) nên form vẫn giữ mặc định `2026-12-16` thay vì ngày người dùng vừa chọn ở Tổng quan.
+  3. Chưa ghi rõ schema JSON chuẩn của `GET /api/overview` và mã lỗi `400` khi `date` sai định dạng/không tồn tại (ví dụ `2026-02-30`).
+  4. Chưa yêu cầu cụ thể việc kiểm thử kịch bản hủy lịch (`PATCH /api/bookings/:id/cancel`) và dọn `server/data.db` sau khi test.
+- **Phát hiện bằng cách nào**: Cho một agent trong hội thoại mới hoàn toàn chạy thử Lần 1 chỉ với bộ tài liệu v1 và lời giao mẫu, sau đó đọc báo cáo các điểm phải tự suy đoán và kiểm tra `src/main.jsx`, `src/Overview.jsx`, `src/BookingForm.jsx`.
+- **Đã xử lý và kiểm lại ra sao**:
+  - Cập nhật `AGENTS.md`, `docs/design/README.md`, `docs/design/overview-spec.md`, `docs/handoff.md` và `docs/prompt-mau.md` để chốt rõ: màn mặc định `'overview'`, thứ tự nav, phạm vi `mockup-v2.png`, truyền `initialDate` sang `BookingForm`, hợp đồng JSON & validation `GET /api/overview`, và quy trình test hủy lịch + xóa `server/data.db`.
+  - Khôi phục `starter-booking-app` về bản gốc sạch và chạy lại Lần 2 với một hội thoại mới hoàn toàn: agent làm đúng 100% đặc tả không cần hỏi thêm.
+  - Kiểm tra thực tế bằng server + Vite dev server + Microsoft Edge headless: `01-overview-14-12.png` hiển thị đúng `3` phòng, `2` lịch ngày `14/12`, `2/3` phòng đã có lịch (`Tổng 3 lịch còn hiệu lực`); sau khi hủy lịch #1, `02-overview-after-cancel.png` cập nhật còn `1` lịch ngày `14/12`, `1/3` phòng (`Tổng 2 lịch còn hiệu lực`), Phòng Sen chuyển sang `Trống cả ngày`.
